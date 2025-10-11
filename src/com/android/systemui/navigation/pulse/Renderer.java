@@ -24,6 +24,7 @@ package com.android.systemui.navigation.pulse;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.os.Handler;
+import android.view.WindowManager;
 
 public abstract class Renderer implements VisualizerStreamHandler.Listener {
     protected Context mContext;
@@ -32,8 +33,8 @@ public abstract class Renderer implements VisualizerStreamHandler.Listener {
     protected ColorController mColorController;
     protected boolean mIsValidStream;
 
-    private static final long ANIM_FPS_MAX = 40;
-    private static final long ANIM_FPS_TO_MILLIS = 1000 / ANIM_FPS_MAX;
+    private long mPulseFPS;
+    private long mPulseFPSToMs;
     private long mRenderCounter;
 
     protected boolean mKeyguardShowing;
@@ -44,12 +45,19 @@ public abstract class Renderer implements VisualizerStreamHandler.Listener {
         mView = view;
         mColorController = colorController;
         mRenderCounter = System.currentTimeMillis();
+        WindowManager wm = (WindowManager) mContext.getSystemService(Context.WINDOW_SERVICE);
+        if (wm != null) {
+            mPulseFPS = (long) wm.getDefaultDisplay().getRefreshRate();
+        } else {
+            mPulseFPS = 60; // fallback to 60fps if WindowManager is unavailable
+        }
+        mPulseFPSToMs = 1000 / mPulseFPS;
     }
 
     protected final void postInvalidate() {
         long mCurrentTime = System.currentTimeMillis();
         long mCurrentCounter = mCurrentTime - mRenderCounter;
-        if (mCurrentCounter >= ANIM_FPS_TO_MILLIS) {
+        if (mCurrentCounter >= mPulseFPSToMs) {
             mRenderCounter = mCurrentTime;
             mView.postInvalidate();
         }

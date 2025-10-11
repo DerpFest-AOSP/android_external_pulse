@@ -99,12 +99,11 @@ public class PulseControllerImpl implements
     private boolean mNavPulseEnabled;
     private boolean mLsPulseEnabled;
     private boolean mAmbPulseEnabled;
+    private boolean mPulseEnabled;
+
     private boolean mKeyguardShowing;
     private boolean mDozing;
     private boolean mKeyguardGoingAway;
-
-    private boolean mNavPulseAttached;
-    private boolean mLsPulseAttached;
 
     private final BroadcastReceiver mBroadcastReceiver = new BroadcastReceiver() {
         @Override
@@ -217,6 +216,7 @@ public class PulseControllerImpl implements
             mAmbPulseEnabled = Settings.Secure.getIntForUser(mContext.getContentResolver(),
                     Settings.Secure.AMBIENT_PULSE_ENABLED, 0, UserHandle.USER_CURRENT) == 1
                     && !tinyTaskbarEnabled;
+            mPulseEnabled = mNavPulseEnabled || mLsPulseEnabled || mAmbPulseEnabled;
         }
 
         void updateRenderMode() {
@@ -251,40 +251,26 @@ public class PulseControllerImpl implements
         boolean allowNavPulse = nv != null && nv.isAttached()
                 && mNavPulseEnabled && !mKeyguardShowing;
 
+
         if (mKeyguardGoingAway) {
-            if (mLsPulseAttached) {
-                detachPulseFrom(vv, allowNavPulse/*keep linked*/);
-                mLsPulseAttached = false;
-            }
-            return;
-        }
-
-        if (!allowNavPulse && mNavPulseAttached) {
-            detachPulseFrom(nv, allowLsPulse || allowAmbPulse/*keep linked*/);
-            mNavPulseAttached = false;
-        }
-        if (!allowLsPulse && !allowAmbPulse && mLsPulseAttached) {
             detachPulseFrom(vv, allowNavPulse/*keep linked*/);
-            mLsPulseAttached = false;
-        }
-
-        if (allowLsPulse || allowAmbPulse) {
-            if (!mLsPulseAttached) {
-                attachPulseTo(vv);
-                mLsPulseAttached = true;
-            }
         } else if (allowNavPulse) {
-            if (!mNavPulseAttached) {
-                attachPulseTo(nv);
-                mNavPulseAttached = true;
-            }
+            detachPulseFrom(vv, allowNavPulse/*keep linked*/);
+            attachPulseTo(nv);
+        } else if (allowLsPulse || allowAmbPulse) {
+            detachPulseFrom(nv, allowLsPulse || allowAmbPulse/*keep linked*/);
+            attachPulseTo(vv);
+        } else {
+            detachPulseFrom(nv, false /*keep linked*/);
+            detachPulseFrom(vv, false /*keep linked*/);
         }
     }
 
     public void setDozing(boolean dozing) {
         if (mDozing != dozing) {
             mDozing = dozing;
-            updatePulseVisibility();
+            if (mPulseEnabled)
+                updatePulseVisibility();
         }
     }
 
@@ -294,7 +280,8 @@ public class PulseControllerImpl implements
             if (mRenderer != null) {
                 mRenderer.setKeyguardShowing(showing);
             }
-            updatePulseVisibility();
+            if (mPulseEnabled)
+                updatePulseVisibility();
         }
     }
 

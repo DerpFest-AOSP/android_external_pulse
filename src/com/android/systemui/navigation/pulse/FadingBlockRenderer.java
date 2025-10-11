@@ -119,27 +119,31 @@ public class FadingBlockRenderer extends Renderer {
                     dbValue = mFFTAverage[i].average(dbValue);
                 }
                 if (mVertical) {
+                    int correctionFactor = 1;
                     float startPoint = mWidth;
                     if (mGravity == GRAVITY_BOTTOM) {
                         startPoint = (float) mWidth;
                     } else if (mGravity == GRAVITY_TOP) {
                         startPoint = 0f;
+                        correctionFactor *= -1;
                     } else if (mGravity == GRAVITY_CENTER) {
                         startPoint = (float) mWidth / 2f;
                     }
                     mFFTPoints[i * 4] = startPoint;
-                    mFFTPoints[i * 4 + 2] = startPoint - 1 * (dbValue * fudgeFactor + DBFUZZ);
+                    mFFTPoints[i * 4 + 2] = startPoint - correctionFactor * (dbValue * fudgeFactor + DBFUZZ);
                 } else {
+                    int correctionFactor = 1;
                     float startPoint = mHeight;
                     if (mGravity == GRAVITY_BOTTOM) {
                         startPoint = (float) mHeight;
                     } else if (mGravity == GRAVITY_TOP) {
                         startPoint = 0f;
+                        correctionFactor *= -1;
                     } else if (mGravity == GRAVITY_CENTER) {
                         startPoint = (float) mHeight / 2f;
                     }
                     mFFTPoints[i * 4 + 1] = startPoint;
-                    mFFTPoints[i * 4 + 3] = startPoint - 1 * (dbValue * fudgeFactor + DBFUZZ);
+                    mFFTPoints[i * 4 + 3] = startPoint - correctionFactor * (dbValue * fudgeFactor + DBFUZZ);
                 }
             }
         }
@@ -162,27 +166,31 @@ public class FadingBlockRenderer extends Renderer {
                         dbValue = mFFTAverage[mirrorIndex].average(dbValue);
                     }
                     if (mVertical) {
+                        int correctionFactor = 1;
                         float startPoint = mWidth;
                         if (mGravity == GRAVITY_BOTTOM) {
                             startPoint = (float) mWidth;
                         } else if (mGravity == GRAVITY_TOP) {
                             startPoint = 0f;
+                            correctionFactor *= -1;
                         } else if (mGravity == GRAVITY_CENTER) {
                             startPoint = (float) mWidth / 2f;
                         }
                         mFFTPoints[j * 4] = startPoint;
-                        mFFTPoints[j * 4 + 2] = startPoint - 1 * (dbValue * fudgeFactor + DBFUZZ);
+                        mFFTPoints[j * 4 + 2] = startPoint - correctionFactor * (dbValue * fudgeFactor + DBFUZZ);
                     } else {
+                        int correctionFactor = 1;
                         float startPoint = mHeight;
                         if (mGravity == GRAVITY_BOTTOM) {
                             startPoint = (float) mHeight;
                         } else if (mGravity == GRAVITY_TOP) {
                             startPoint = 0f;
+                            correctionFactor *= -1;
                         } else if (mGravity == GRAVITY_CENTER) {
                             startPoint = (float) mHeight / 2f;
                         }
                         mFFTPoints[j * 4 + 1] = startPoint;
-                        mFFTPoints[j * 4 + 3] = startPoint - 1 * (dbValue * fudgeFactor + DBFUZZ);
+                        mFFTPoints[j * 4 + 3] = startPoint - correctionFactor * (dbValue * fudgeFactor + DBFUZZ);
                     }
                 }
             }

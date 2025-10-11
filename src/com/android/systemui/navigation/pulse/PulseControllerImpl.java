@@ -106,6 +106,9 @@ public class PulseControllerImpl
 
     private boolean mRenderLoadedOnce;
 
+    private boolean mNavPulseAttached;
+    private boolean mLsPulseAttached;
+
     private final BroadcastReceiver mBroadcastReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -230,7 +233,6 @@ public class PulseControllerImpl
 
     public void notifyKeyguardGoingAway() {
         if (mLsPulseEnabled) {
-            detachPulseFrom(getLsVisualizer(), allowNavPulse(getNavbarFrame())/*keep linked*/);
             mKeyguardGoingAway = true;
             updatePulseVisibility();
             mKeyguardGoingAway = false;
@@ -247,19 +249,36 @@ public class PulseControllerImpl
         VisualizerView vv = getLsVisualizer();
         boolean allowAmbPulse = allowAmbPulse(vv);
         boolean allowLsPulse = allowLsPulse(vv);
-        boolean allowNavPulse = allowNavPulse(nv);
+        boolean allowNavPulse = nv != null && nv.isAttached()
+                && mNavPulseEnabled && !mKeyguardShowing;
 
-        if (!allowNavPulse) {
-            detachPulseFrom(nv, allowLsPulse/*keep linked*/);
+        if (mKeyguardGoingAway) {
+            if (mLsPulseAttached) {
+                detachPulseFrom(vv, allowNavPulse/*keep linked*/);
+                mLsPulseAttached = false;
+            }
+            return;
         }
-        if (!allowLsPulse && !allowAmbPulse) {
+
+        if (!allowNavPulse && mNavPulseAttached) {
+            detachPulseFrom(nv, allowLsPulse || allowAmbPulse/*keep linked*/);
+            mNavPulseAttached = false;
+        }
+        if (!allowLsPulse && !allowAmbPulse && mLsPulseAttached) {
             detachPulseFrom(vv, allowNavPulse/*keep linked*/);
+            mLsPulseAttached = false;
         }
 
         if (allowLsPulse || allowAmbPulse) {
-            attachPulseTo(vv);
+            if (!mLsPulseAttached) {
+                attachPulseTo(vv);
+                mLsPulseAttached = true;
+            }
         } else if (allowNavPulse) {
-            attachPulseTo(nv);
+            if (!mNavPulseAttached) {
+                attachPulseTo(nv);
+                mNavPulseAttached = true;
+            }
         }
     }
 
@@ -353,7 +372,7 @@ public class PulseControllerImpl
         if (parent == null) return;
         View v = parent.findViewWithTag(PulseView.TAG);
         if (v != null) {
-            parent.removeView(v);
+            parent.removeView(mPulseView);
             mAttached = keepLinked;
             log("detachPulseFrom() ");
             doLinkage();

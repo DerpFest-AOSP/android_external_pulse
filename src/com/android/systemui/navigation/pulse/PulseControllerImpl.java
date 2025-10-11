@@ -49,7 +49,6 @@ import android.util.Log;
 import android.view.View;
 import android.widget.FrameLayout;
 
-import com.android.internal.util.hwkeys.ActionUtils;
 import com.android.systemui.Dependency;
 import com.android.systemui.dagger.qualifiers.Background;
 import com.android.systemui.dagger.qualifiers.Main;
@@ -179,7 +178,7 @@ public class PulseControllerImpl
                     Settings.Secure.getUriFor(Settings.Secure.PULSE_RENDER_STYLE), false, this,
                     UserHandle.USER_ALL);
             mContext.getContentResolver().registerContentObserver(
-                    Settings.System.getUriFor(Settings.System.FORCE_SHOW_NAVBAR), false, this,
+                    Settings.System.getUriFor(Settings.System.ENABLE_TINY_TASKBAR), false, this,
                     UserHandle.USER_ALL);
         }
 
@@ -187,7 +186,7 @@ public class PulseControllerImpl
         public void onChange(boolean selfChange, Uri uri) {
             if (uri.equals(Settings.Secure.getUriFor(Settings.Secure.NAVBAR_PULSE_ENABLED))
                     || uri.equals(Settings.Secure.getUriFor(Settings.Secure.LOCKSCREEN_PULSE_ENABLED))
-                    || uri.equals(Settings.System.getUriFor(Settings.System.FORCE_SHOW_NAVBAR))) {
+                    || uri.equals(Settings.System.getUriFor(Settings.System.ENABLE_TINY_TASKBAR))) {
                 updateEnabled();
                 updatePulseVisibility();
             } else if (uri.equals(Settings.Secure.getUriFor(Settings.Secure.PULSE_RENDER_STYLE))) {
@@ -202,15 +201,16 @@ public class PulseControllerImpl
         }
 
         void updateEnabled() {
-            boolean navBar = Settings.System.getInt(mContext.getContentResolver(),
-                    Settings.System.FORCE_SHOW_NAVBAR,
-                    ActionUtils.hasNavbarByDefault(mContext) ? 1 : 0) == 1;
+            // Check if tiny taskbar is enabled - pulse should be disabled when it is
+            boolean tinyTaskbarEnabled = Settings.System.getInt(mContext.getContentResolver(),
+                    Settings.System.ENABLE_TINY_TASKBAR, 0) == 1;
+            
             mNavPulseEnabled = Settings.Secure.getIntForUser(mContext.getContentResolver(),
                     Settings.Secure.NAVBAR_PULSE_ENABLED, 0,
-                    UserHandle.USER_CURRENT) == 1 && navBar;
+                    UserHandle.USER_CURRENT) == 1 && !tinyTaskbarEnabled;
             mLsPulseEnabled = Settings.Secure.getIntForUser(mContext.getContentResolver(),
                     Settings.Secure.LOCKSCREEN_PULSE_ENABLED, 0,
-                    UserHandle.USER_CURRENT) == 1 && navBar;
+                    UserHandle.USER_CURRENT) == 1 && !tinyTaskbarEnabled;
         }
 
         void updateRenderMode() {

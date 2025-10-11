@@ -59,6 +59,7 @@ public class FadingBlockRenderer extends Renderer {
     private final LegacySettingsObserver mObserver;
     private boolean mSmoothingEnabled;
     private boolean mCenterMirrored;
+    private boolean mVerticalMirror;
 
     public FadingBlockRenderer(Context context, Handler handler, PulseView view,
             ColorController colorController) {
@@ -234,6 +235,14 @@ public class FadingBlockRenderer extends Renderer {
     public void draw(Canvas canvas) {
         canvas.scale(1, 1, mWidth / 2f, mHeight / 2f);
         canvas.drawBitmap(mCanvasBitmap, mMatrix, null);
+        if (mVerticalMirror) {
+            if (mVertical) {
+                canvas.scale(-1, 1, mWidth / 2f, mHeight / 2f);
+            } else {
+                canvas.scale(1, -1, mWidth / 2f, mHeight / 2f);
+            }
+            canvas.drawBitmap(mCanvasBitmap, mMatrix, null);
+        }
     }
 
     /*private int applyPaintAlphaToColor(int color) {
@@ -277,6 +286,10 @@ public class FadingBlockRenderer extends Renderer {
                     UserHandle.USER_ALL);
             resolver.registerContentObserver(
                     Settings.Secure.getUriFor(Settings.Secure.PULSE_CUSTOM_GRAVITY), false,
+                    this,
+                    UserHandle.USER_ALL);
+            resolver.registerContentObserver(
+                    Settings.Secure.getUriFor(Settings.Secure.PULSE_VERTICAL_MIRROR), false,
                     this,
                     UserHandle.USER_ALL);
         }
@@ -323,6 +336,8 @@ public class FadingBlockRenderer extends Renderer {
                     Settings.Secure.PULSE_CENTER_MIRRORED, 0, UserHandle.USER_CURRENT) == 1;
             mGravity = Settings.Secure.getIntForUser(
                     resolver, Settings.Secure.PULSE_CUSTOM_GRAVITY, 0, UserHandle.USER_CURRENT);
+            mVerticalMirror = Settings.Secure.getIntForUser(resolver,
+                    Settings.Secure.PULSE_VERTICAL_MIRROR, 0, UserHandle.USER_CURRENT) == 1;
         }
     }
 

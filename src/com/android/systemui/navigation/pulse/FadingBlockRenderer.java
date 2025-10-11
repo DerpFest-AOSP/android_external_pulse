@@ -38,6 +38,7 @@ import android.util.TypedValue;
 public class FadingBlockRenderer extends Renderer {
     //private static final int DEF_PAINT_ALPHA = (byte) 188;
     private static final int DBFUZZ = 2;
+    private byte[] mFFTBytes;
     private final Paint mPaint;
     private final Paint mFadePaint;
     private boolean mVertical;
@@ -80,29 +81,33 @@ public class FadingBlockRenderer extends Renderer {
 
     @Override
     public void onFFTUpdate(byte[] bytes) {
-        int fudgeFactor = mKeyguardShowing ? mDbFuzzFactor * 2 : mDbFuzzFactor;
-        if (bytes != null) {
-            if (mFFTPoints == null || mFFTPoints.length < bytes.length * 4) {
-                mFFTPoints = new float[bytes.length * 4];
+        if (bytes == null || mDivisions <= 0) return;
+        int fudgeFactor = mKeyguardShowing ? mDbFuzzFactor * 4 : mDbFuzzFactor;
+        mFFTBytes = bytes;
+        if (mFFTPoints == null || mFFTPoints.length < mFFTBytes.length * 4) {
+            mFFTPoints = new float[mFFTBytes.length * 4];
+        }
+        int divisionLength = mFFTBytes.length / mDivisions;
+        if (divisionLength < 2) return;
+        if (mSmoothingEnabled) {
+            if (mFFTAverage == null || mFFTAverage.length != divisionLength) {
+                setupFFTAverage(divisionLength);
             }
-            int divisionLength = bytes.length / mDivisions;
-            if (mSmoothingEnabled) {
-                if (mFFTAverage == null || mFFTAverage.length != divisionLength) {
-                    setupFFTAverage(divisionLength);
-                }
+        } else {
+            mFFTAverage = null;
+        }
+        int i = 0;
+        for (; i < divisionLength; i++) {
+            if (mVertical) {
+                mFFTPoints[i * 4 + 1] = i * 4 * mDivisions;
+                mFFTPoints[i * 4 + 3] = i * 4 * mDivisions;
             } else {
-                mFFTAverage = null;
+                mFFTPoints[i * 4] = i * 4 * mDivisions;
+                mFFTPoints[i * 4 + 2] = i * 4 * mDivisions;
             }
-            for (int i = 0; i < divisionLength; i++) {
-                if (mVertical) {
-                    mFFTPoints[i * 4 + 1] = i * 4 * mDivisions;
-                    mFFTPoints[i * 4 + 3] = i * 4 * mDivisions;
-                } else {
-                    mFFTPoints[i * 4] = i * 4 * mDivisions;
-                    mFFTPoints[i * 4 + 2] = i * 4 * mDivisions;
-                }
-                byte rfk = bytes[mDivisions * i];
-                byte ifk = bytes[mDivisions * i + 1];
+            if ((mDivisions * i + 1) < mFFTBytes.length) {
+                byte rfk = mFFTBytes[mDivisions * i];
+                byte ifk = mFFTBytes[mDivisions * i + 1];
                 float magnitude = (rfk * rfk + ifk * ifk);
                 int dbValue = magnitude > 0 ? (int) (10 * Math.log10(magnitude)) : 0;
                 if (mSmoothingEnabled) {
@@ -111,16 +116,16 @@ public class FadingBlockRenderer extends Renderer {
                 if (mVertical) {
                     mFFTPoints[i * 4] = mLeftInLandscape ? 0 : mWidth;
                     mFFTPoints[i * 4 + 2] = mLeftInLandscape ? (dbValue * fudgeFactor + DBFUZZ)
-                            : (mWidth - (dbValue * fudgeFactor + DBFUZZ));
+                            : (mWidth - 1 * (dbValue * fudgeFactor + DBFUZZ));
                 } else {
                     mFFTPoints[i * 4 + 1] = mHeight;
-                    mFFTPoints[i * 4 + 3] = mHeight - (dbValue * fudgeFactor + DBFUZZ);
+                    mFFTPoints[i * 4 + 3] = mHeight - 1 * (dbValue * fudgeFactor + DBFUZZ);
                 }
             }
         }
-        if (mCanvas != null) {
-                mCanvas.drawLines(mFFTPoints, mPaint);
-                mCanvas.drawPaint(mFadePaint);
+        if (mCanvas != null && mFFTPoints != null) {
+            mCanvas.drawLines(mFFTPoints, mPaint);
+            mCanvas.drawPaint(mFadePaint);
         }
         postInvalidate();
     }
@@ -172,6 +177,7 @@ public class FadingBlockRenderer extends Renderer {
 
     @Override
     public void draw(Canvas canvas) {
+        canvas.scale(1, 1, mWidth / 2f, mHeight / 2f);
         canvas.drawBitmap(mCanvasBitmap, mMatrix, null);
     }
 

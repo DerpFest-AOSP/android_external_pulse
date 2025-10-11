@@ -48,6 +48,7 @@ import android.os.UserHandle;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import com.android.systemui.dagger.SysUISingleton;
@@ -350,6 +351,10 @@ public class PulseControllerImpl implements
         if (parent == null) return;
         View v = parent.findViewWithTag(PulseView.TAG);
         if (v == null) {
+            if (mPulseView.getParent() != null) {
+                // Remove PulseView from its current parent
+                ((ViewGroup) mPulseView.getParent()).removeView(mPulseView);
+            }
             parent.addView(mPulseView);
             mAttached = true;
             log("attachPulseTo() ");
@@ -360,16 +365,11 @@ public class PulseControllerImpl implements
     private void detachPulseFrom(FrameLayout parent, boolean keepLinked) {
         if (parent == null) return;
         View v = parent.findViewWithTag(PulseView.TAG);
-        if (v != null) {
-            // Ensure we're removing the correct instance
-            if (v == mPulseView) {
-                parent.removeView(mPulseView);
-                mAttached = keepLinked;
-                log("detachPulseFrom() ");
-                doLinkage();
-            } else {
-                Log.e(TAG, "detachPulseFrom() found view with TAG but it's not our instance!");
-            }
+        if (v != null && mPulseView.getParent() == parent) {
+            parent.removeView(mPulseView);
+            mAttached = keepLinked;
+            log("detachPulseFrom() ");
+            doLinkage();
         }
     }
 
@@ -471,6 +471,7 @@ public class PulseControllerImpl implements
      */
     private boolean isUnlinkRequired() {
         return (!mScreenOn && !mAmbPulseEnabled)
+                || !mIsMediaPlaying
                 || mPowerSaveModeEnabled
                 || mMusicStreamMuted
                 || mScreenPinningEnabled

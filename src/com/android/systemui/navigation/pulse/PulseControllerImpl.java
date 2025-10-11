@@ -60,6 +60,8 @@ import com.android.systemui.statusbar.policy.ConfigurationController;
 import com.android.systemui.statusbar.policy.PulseController;
 import com.android.systemui.statusbar.policy.PulseController.PulseStateListener;
 
+import java.lang.Exception;
+
 import java.util.concurrent.Executor;
 
 import javax.inject.Inject;
@@ -104,8 +106,6 @@ public class PulseControllerImpl
     private boolean mKeyguardShowing;
     private boolean mDozing;
     private boolean mKeyguardGoingAway;
-
-    private boolean mRenderLoadedOnce;
 
     private boolean mNavPulseAttached;
     private boolean mLsPulseAttached;
@@ -244,10 +244,15 @@ public class PulseControllerImpl
     }
 
     private void updatePulseVisibility() {
-        NavigationBarFrame nv = getNavbarFrame();
-        VisualizerView vv = getLsVisualizer();
-        boolean allowAmbPulse = allowAmbPulse(vv);
-        boolean allowLsPulse = allowLsPulse(vv);
+        if (mStatusbar == null) return;
+
+        NavigationBarFrame nv = mStatusbar.getNavigationBarView() != null ?
+                mStatusbar.getNavigationBarView().getNavbarFrame() : null;
+        VisualizerView vv = mStatusbar.getLsVisualizer();
+        boolean allowAmbPulse = vv != null && vv.isAttached()
+                && mAmbPulseEnabled && mKeyguardShowing && mDozing;
+        boolean allowLsPulse = vv != null && vv.isAttached()
+                && mLsPulseEnabled && mKeyguardShowing && !mDozing;
         boolean allowNavPulse = nv != null && nv.isAttached()
                 && mNavPulseEnabled && !mKeyguardShowing;
 
@@ -351,7 +356,7 @@ public class PulseControllerImpl
         SettingsObserver settingsObserver = new SettingsObserver(mainHandler);
         settingsObserver.register();
         settingsObserver.updateSettings();
-        //loadRenderer();
+        loadRenderer();
     }
 
     @Override
@@ -371,10 +376,15 @@ public class PulseControllerImpl
         if (parent == null) return;
         View v = parent.findViewWithTag(PulseView.TAG);
         if (v != null) {
-            parent.removeView(mPulseView);
-            mAttached = keepLinked;
-            log("detachPulseFrom() ");
-            doLinkage();
+            // Ensure we're removing the correct instance
+            if (v == mPulseView) {
+                parent.removeView(mPulseView);
+                mAttached = keepLinked;
+                log("detachPulseFrom() ");
+                doLinkage();
+            } else {
+                Log.e(TAG, "detachPulseFrom() found view with TAG but it's not our instance!");
+            }
         }
     }
 
@@ -403,10 +413,14 @@ public class PulseControllerImpl
         final boolean isRendering = shouldDrawPulse();
         if (isRendering) {
             mStreamHandler.pause();
-        } else if (getNavigationBarView() != null) {
-            getNavigationBarView().hideHomeHandle(false);
         } else {
-            return;
+            try {
+                if (getNavigationBarView() != null) {
+                    getNavigationBarView().hideHomeHandle(false);
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "loadRenderer() Exception -> " + e);
+            }
         }
         if (mRenderer != null) {
             mRenderer.destroy();
@@ -524,8 +538,12 @@ public class PulseControllerImpl
                 }
                 mPulseView.postInvalidate();
 
-                if (getNavigationBarView() != null)
-                    getNavigationBarView().hideHomeHandle(false);
+                try {
+                    if (getNavigationBarView() != null)
+                        getNavigationBarView().hideHomeHandle(false);
+                } catch (Exception e) {
+                    Log.e(TAG, "doUnlinkVisualizer() Exception -> " + e);
+                }
                 notifyStateListeners(false);
             }
         }
@@ -563,8 +581,12 @@ public class PulseControllerImpl
                 mStreamHandler.unlink();
                 setVisualizerLocked(false);
                 mLinked = false;
-                if (getNavigationBarView() != null)
-                    getNavigationBarView().hideHomeHandle(false);
+                try {
+                    if (getNavigationBarView() != null)
+                        getNavigationBarView().hideHomeHandle(false);
+                } catch (Exception e) {
+                    Log.e(TAG, "doSilentUnlinkVisualizer() Exception -> " + e);
+                }
             }
         }
     }
@@ -579,14 +601,14 @@ public class PulseControllerImpl
                 setVisualizerLocked(true);
                 mStreamHandler.link();
                 mLinked = true;
-                if (!mRenderLoadedOnce) {
-                    mRenderLoadedOnce = true;
-                    loadRenderer();
-                }
                 if (mRenderer != null) {
                     mRenderer.onVisualizerLinkChanged(true);
-                    if (getNavigationBarView() != null)
-                        getNavigationBarView().hideHomeHandle(true);
+                    try {
+                        if (getNavigationBarView() != null)
+                            getNavigationBarView().hideHomeHandle(true);
+                    } catch (Exception e) {
+                        Log.e(TAG, "doLinkVisualizer() Exception -> " + e);
+                    }
                 }
             }
         }

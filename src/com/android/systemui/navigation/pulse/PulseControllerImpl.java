@@ -49,27 +49,24 @@ import android.util.Log;
 import android.view.View;
 import android.widget.FrameLayout;
 
-import com.android.systemui.Dependency;
-import com.android.systemui.dagger.qualifiers.Background;
-import com.android.systemui.dagger.qualifiers.Main;
+import com.android.systemui.dagger.SysUISingleton;
+import com.android.systemui.dagger.qualifiers.UiBackground;
 import com.android.systemui.statusbar.CommandQueue;
+import com.android.systemui.statusbar.CommandQueue.Callbacks;
 import com.android.systemui.navigationbar.NavigationBarFrame;
 import com.android.systemui.navigationbar.NavigationBarView;
-import com.android.systemui.statusbar.phone.StatusBar;
+import com.android.systemui.statusbar.NotificationMediaManager;
+import com.android.systemui.statusbar.phone.CentralSurfacesImpl;
 import com.android.systemui.statusbar.policy.ConfigurationController;
-import com.android.systemui.statusbar.policy.PulseController;
-import com.android.systemui.statusbar.policy.PulseController.PulseStateListener;
 
 import java.lang.Exception;
 
 import java.util.concurrent.Executor;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
-
-@Singleton
-public class PulseControllerImpl
-        implements PulseController, CommandQueue.Callbacks,
+@SysUISingleton
+public class PulseControllerImpl implements
+        NotificationMediaManager.MediaListener,
+        CommandQueue.Callbacks,
         ConfigurationController.ConfigurationListener {
 
     public static final boolean DEBUG = false;
@@ -79,14 +76,13 @@ public class PulseControllerImpl
     private static final int RENDER_STYLE_SOLID_LINES = 1;
 
     private final Context mContext;
-    private final Handler mHandler;
     private final AudioManager mAudioManager;
     private final VisualizerStreamHandler mStreamHandler;
     private final ColorController mColorController;
-    private final List<PulseStateListener> mStateListeners = new ArrayList<>();
+    private SettingsObserver mSettingsObserver;
     private final PulseView mPulseView;
-    private final StatusBar mStatusbar;
     private int mPulseStyle;
+    private final CentralSurfacesImpl mStatusbar;
     private Renderer mRenderer;
     private final PowerManager mPowerManager;
 
@@ -144,7 +140,6 @@ public class PulseControllerImpl
                 mRenderer.onStreamAnalyzed(isValid);
             }
             if (isValid) {
-                notifyStateListeners(true);
                 turnOnPulse();
             } else {
                 doSilentUnlinkVisualizer();
@@ -214,11 +209,11 @@ public class PulseControllerImpl
                     Settings.System.ENABLE_TINY_TASKBAR, 0) == 1;
             
             mNavPulseEnabled = Settings.Secure.getIntForUser(mContext.getContentResolver(),
-                    Settings.Secure.NAVBAR_PULSE_ENABLED, 0,
-                    UserHandle.USER_CURRENT) == 1 && !tinyTaskbarEnabled;
+                    Settings.Secure.NAVBAR_PULSE_ENABLED, 0, UserHandle.USER_CURRENT) == 1
+                    && !tinyTaskbarEnabled;
             mLsPulseEnabled = Settings.Secure.getIntForUser(mContext.getContentResolver(),
-                    Settings.Secure.LOCKSCREEN_PULSE_ENABLED, 0,
-                    UserHandle.USER_CURRENT) == 1 && !tinyTaskbarEnabled;
+                    Settings.Secure.LOCKSCREEN_PULSE_ENABLED, 0, UserHandle.USER_CURRENT) == 1
+                    && !tinyTaskbarEnabled;
             mAmbPulseEnabled = Settings.Secure.getIntForUser(mContext.getContentResolver(),
                     Settings.Secure.AMBIENT_PULSE_ENABLED, 0, UserHandle.USER_CURRENT) == 1
                     && !tinyTaskbarEnabled;
@@ -333,34 +328,36 @@ public class PulseControllerImpl
                 && mKeyguardShowing && !mDozing;
     }
 
-    @Inject
-    public PulseControllerImpl(Context context, @Main Handler mainHandler, @Background Executor backgroundExecutor) {
+    private final Handler mHandler = new Handler();
+
+    public PulseControllerImpl(Context context,
+            CentralSurfacesImpl statusBar,
+            CommandQueue commandQueue,
+            @UiBackground Executor uiBgExecutor) {
         mContext = context;
-        mStatusbar = Dependency.get(StatusBar.class);
-        mHandler = mainHandler;
+        mStatusbar = statusBar;
         mAudioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         mMusicStreamMuted = isMusicMuted(AudioManager.STREAM_MUSIC);
         mPowerManager = (PowerManager) mContext.getSystemService(Context.POWER_SERVICE);
         mPowerSaveModeEnabled = mPowerManager.isPowerSaveMode();
 
-        mStreamHandler = new VisualizerStreamHandler(mContext, this, mStreamListener, backgroundExecutor);
+        mStreamHandler = new VisualizerStreamHandler(mContext, this, mStreamListener, uiBgExecutor);
         mPulseView = new PulseView(context, this);
         mColorController = new ColorController(mContext, mHandler);
-        Dependency.get(CommandQueue.class).addCallback(this);
+        commandQueue.addCallback(this);
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_SCREEN_ON);
         filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
         filter.addAction(AudioManager.STREAM_MUTE_CHANGED_ACTION);
         filter.addAction(AudioManager.VOLUME_CHANGED_ACTION);
         context.registerReceiverAsUser(mBroadcastReceiver, UserHandle.ALL, filter, null, null);
-        SettingsObserver settingsObserver = new SettingsObserver(mainHandler);
-        settingsObserver.register();
-        settingsObserver.updateSettings();
+        mSettingsObserver = new SettingsObserver(mHandler);
+        mSettingsObserver.register();
+        mSettingsObserver.updateSettings();
         loadRenderer();
     }
 
-    @Override
-    public void attachPulseTo(FrameLayout parent) {
+    private void attachPulseTo(FrameLayout parent) {
         if (parent == null) return;
         View v = parent.findViewWithTag(PulseView.TAG);
         if (v == null) {
@@ -371,8 +368,7 @@ public class PulseControllerImpl
         }
     }
 
-    @Override
-    public void detachPulseFrom(FrameLayout parent, boolean keepLinked) {
+    private void detachPulseFrom(FrameLayout parent, boolean keepLinked) {
         if (parent == null) return;
         View v = parent.findViewWithTag(PulseView.TAG);
         if (v != null) {
@@ -384,27 +380,6 @@ public class PulseControllerImpl
                 doLinkage();
             } else {
                 Log.e(TAG, "detachPulseFrom() found view with TAG but it's not our instance!");
-            }
-        }
-    }
-
-    @Override
-    public void addCallback(PulseStateListener listener) {
-        mStateListeners.add(listener);
-        if (shouldDrawPulse()) {
-            listener.onPulseStateChanged(true);
-        }
-    }
-
-    @Override
-    public void removeCallback(PulseStateListener listener) {
-        mStateListeners.remove(listener);
-    }
-
-    private void notifyStateListeners(boolean isStarting) {
-        for (PulseStateListener listener : mStateListeners) {
-            if (listener != null) {
-                listener.onPulseStateChanged(isStarting);
             }
         }
     }
@@ -544,7 +519,6 @@ public class PulseControllerImpl
                 } catch (Exception e) {
                     Log.e(TAG, "doUnlinkVisualizer() Exception -> " + e);
                 }
-                notifyStateListeners(false);
             }
         }
     }

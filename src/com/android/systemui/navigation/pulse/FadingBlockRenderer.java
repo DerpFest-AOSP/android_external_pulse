@@ -38,6 +38,9 @@ import android.util.TypedValue;
 public class FadingBlockRenderer extends Renderer {
     //private static final int DEF_PAINT_ALPHA = (byte) 188;
     private static final int DBFUZZ = 2;
+    private static final int GRAVITY_BOTTOM = 0;
+    private static final int GRAVITY_TOP = 1;
+    private static final int GRAVITY_CENTER = 2;
     private byte[] mFFTBytes;
     private final Paint mPaint;
     private final Paint mFadePaint;
@@ -51,9 +54,11 @@ public class FadingBlockRenderer extends Renderer {
     private final Matrix mMatrix;
     private int mWidth;
     private int mHeight;
+    private int mGravity;
 
     private final LegacySettingsObserver mObserver;
     private boolean mSmoothingEnabled;
+    private boolean mCenterMirrored;
 
     public FadingBlockRenderer(Context context, Handler handler, PulseView view,
             ColorController colorController) {
@@ -96,7 +101,7 @@ public class FadingBlockRenderer extends Renderer {
             mFFTAverage = null;
         }
         int i = 0;
-        for (; i < divisionLength; i++) {
+        for (; i < (mCenterMirrored ? (divisionLength / 2) : divisionLength); i++) {
             if (mVertical) {
                 mFFTPoints[i * 4 + 1] = i * 4 * mDivisions;
                 mFFTPoints[i * 4 + 3] = i * 4 * mDivisions;
@@ -113,11 +118,71 @@ public class FadingBlockRenderer extends Renderer {
                     dbValue = mFFTAverage[i].average(dbValue);
                 }
                 if (mVertical) {
-                    mFFTPoints[i * 4] = mWidth;
-                    mFFTPoints[i * 4 + 2] = mWidth - 1 * (dbValue * fudgeFactor + DBFUZZ);
+                    float startPoint = mWidth;
+                    if (mGravity == GRAVITY_BOTTOM) {
+                        startPoint = (float) mWidth;
+                    } else if (mGravity == GRAVITY_TOP) {
+                        startPoint = 0f;
+                    } else if (mGravity == GRAVITY_CENTER) {
+                        startPoint = (float) mWidth / 2f;
+                    }
+                    mFFTPoints[i * 4] = startPoint;
+                    mFFTPoints[i * 4 + 2] = startPoint - 1 * (dbValue * fudgeFactor + DBFUZZ);
                 } else {
-                    mFFTPoints[i * 4 + 1] = mHeight;
-                    mFFTPoints[i * 4 + 3] = mHeight - 1 * (dbValue * fudgeFactor + DBFUZZ);
+                    float startPoint = mHeight;
+                    if (mGravity == GRAVITY_BOTTOM) {
+                        startPoint = (float) mHeight;
+                    } else if (mGravity == GRAVITY_TOP) {
+                        startPoint = 0f;
+                    } else if (mGravity == GRAVITY_CENTER) {
+                        startPoint = (float) mHeight / 2f;
+                    }
+                    mFFTPoints[i * 4 + 1] = startPoint;
+                    mFFTPoints[i * 4 + 3] = startPoint - 1 * (dbValue * fudgeFactor + DBFUZZ);
+                }
+            }
+        }
+        if (mCenterMirrored) {
+            for (int j = divisionLength / 2; j < divisionLength; j++) {
+                int mirrorIndex = divisionLength - (j + 1 - divisionLength / 2);
+                if (mVertical) {
+                    mFFTPoints[j * 4 + 1] = j * 4 * mDivisions;
+                    mFFTPoints[j * 4 + 3] = j * 4 * mDivisions;
+                } else {
+                    mFFTPoints[j * 4] = j * 4 * mDivisions;
+                    mFFTPoints[j * 4 + 2] = j * 4 * mDivisions;
+                }
+                if ((mDivisions * mirrorIndex + 1) < mFFTBytes.length) {
+                    byte rfk = mFFTBytes[mDivisions * mirrorIndex];
+                    byte ifk = mFFTBytes[mDivisions * mirrorIndex + 1];
+                    float magnitude = (rfk * rfk + ifk * ifk);
+                    int dbValue = magnitude > 0 ? (int) (10 * Math.log10(magnitude)) : 0;
+                    if (mSmoothingEnabled && mirrorIndex < mFFTAverage.length) {
+                        dbValue = mFFTAverage[mirrorIndex].average(dbValue);
+                    }
+                    if (mVertical) {
+                        float startPoint = mWidth;
+                        if (mGravity == GRAVITY_BOTTOM) {
+                            startPoint = (float) mWidth;
+                        } else if (mGravity == GRAVITY_TOP) {
+                            startPoint = 0f;
+                        } else if (mGravity == GRAVITY_CENTER) {
+                            startPoint = (float) mWidth / 2f;
+                        }
+                        mFFTPoints[j * 4] = startPoint;
+                        mFFTPoints[j * 4 + 2] = startPoint - 1 * (dbValue * fudgeFactor + DBFUZZ);
+                    } else {
+                        float startPoint = mHeight;
+                        if (mGravity == GRAVITY_BOTTOM) {
+                            startPoint = (float) mHeight;
+                        } else if (mGravity == GRAVITY_TOP) {
+                            startPoint = 0f;
+                        } else if (mGravity == GRAVITY_CENTER) {
+                            startPoint = (float) mHeight / 2f;
+                        }
+                        mFFTPoints[j * 4 + 1] = startPoint;
+                        mFFTPoints[j * 4 + 3] = startPoint - 1 * (dbValue * fudgeFactor + DBFUZZ);
+                    }
                 }
             }
         }
@@ -206,6 +271,14 @@ public class FadingBlockRenderer extends Renderer {
                     Settings.Secure.getUriFor(Settings.Secure.PULSE_SMOOTHING_ENABLED), false,
                     this,
                     UserHandle.USER_ALL);
+            resolver.registerContentObserver(
+                    Settings.Secure.getUriFor(Settings.Secure.PULSE_CENTER_MIRRORED), false,
+                    this,
+                    UserHandle.USER_ALL);
+            resolver.registerContentObserver(
+                    Settings.Secure.getUriFor(Settings.Secure.PULSE_CUSTOM_GRAVITY), false,
+                    this,
+                    UserHandle.USER_ALL);
         }
 
         @Override
@@ -246,6 +319,10 @@ public class FadingBlockRenderer extends Renderer {
 
             mSmoothingEnabled = Settings.Secure.getIntForUser(resolver,
                     Settings.Secure.PULSE_SMOOTHING_ENABLED, 0, UserHandle.USER_CURRENT) == 1;
+            mCenterMirrored = Settings.Secure.getIntForUser(resolver,
+                    Settings.Secure.PULSE_CENTER_MIRRORED, 0, UserHandle.USER_CURRENT) == 1;
+            mGravity = Settings.Secure.getIntForUser(
+                    resolver, Settings.Secure.PULSE_CUSTOM_GRAVITY, 0, UserHandle.USER_CURRENT);
         }
     }
 

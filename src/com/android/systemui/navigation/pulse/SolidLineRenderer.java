@@ -38,6 +38,9 @@ import android.provider.Settings;
 import androidx.core.graphics.ColorUtils;
 
 public class SolidLineRenderer extends Renderer {
+    private static final int GRAVITY_BOTTOM = 0;
+    private static final int GRAVITY_TOP = 1;
+    private static final int GRAVITY_CENTER = 2;
     private final Paint mPaint;
     private int mUnitsOpacity = 255;
     private int mColor = Color.WHITE;
@@ -47,10 +50,11 @@ public class SolidLineRenderer extends Renderer {
 
     private int mDbFuzzFactor;
     private boolean mVertical;
-    private int mWidth, mHeight, mUnits;
+    private int mWidth, mHeight, mUnits, mGravity;
 
     private boolean mSmoothingEnabled;
     private boolean mRounded;
+    private boolean mCenterMirrored;
     private final CMRendererObserver mObserver;
 
     public SolidLineRenderer(Context context, Handler handler, PulseView view,
@@ -100,13 +104,21 @@ public class SolidLineRenderer extends Renderer {
         float units = (float) mUnits;
         float barUnit = mWidth / units;
         float barWidth = barUnit * 8f / 9f;
+        float startPoint = mHeight;
+        if (mGravity == GRAVITY_BOTTOM) {
+            startPoint = (float) mHeight;
+        } else if (mGravity == GRAVITY_TOP) {
+            startPoint = 0f;
+        } else if (mGravity == GRAVITY_CENTER) {
+            startPoint = (float) mHeight / 2f;
+        }
         barUnit = barWidth + (barUnit - barWidth) * units / (units - 1);
         mPaint.setStrokeWidth(barWidth);
         mPaint.setStrokeCap(mRounded ? Paint.Cap.ROUND : Paint.Cap.BUTT);
         for (int i = 0; i < mUnits; i++) {
             mFFTPoints[i * 4] = mFFTPoints[i * 4 + 2] = i * barUnit + (barWidth / 2);
-            mFFTPoints[i * 4 + 1] = mHeight;
-            mFFTPoints[i * 4 + 3] = mHeight;
+            mFFTPoints[i * 4 + 1] = startPoint;
+            mFFTPoints[i * 4 + 3] = startPoint;
         }
     }
 
@@ -114,13 +126,21 @@ public class SolidLineRenderer extends Renderer {
         float units = (float) mUnits;
         float barUnit = mHeight / units;
         float barHeight = barUnit * 8f / 9f;
+        float startPoint = mWidth;
+        if (mGravity == GRAVITY_BOTTOM) {
+            startPoint = (float) mWidth;
+        } else if (mGravity == GRAVITY_TOP) {
+            startPoint = 0f;
+        } else if (mGravity == GRAVITY_CENTER) {
+            startPoint = (float) mWidth / 2f;
+        }
         barUnit = barHeight + (barUnit - barHeight) * units / (units - 1);
         mPaint.setStrokeWidth(barHeight);
         mPaint.setStrokeCap(mRounded ? Paint.Cap.ROUND : Paint.Cap.BUTT);
         for (int i = 0; i < mUnits; i++) {
             mFFTPoints[i * 4 + 1] = mFFTPoints[i * 4 + 3] = i * barUnit + (barHeight / 2);
-            mFFTPoints[i * 4] = mWidth;
-            mFFTPoints[i * 4 + 2] = mWidth;
+            mFFTPoints[i * 4] = startPoint;
+            mFFTPoints[i * 4 + 2] = startPoint;
         }
     }
 
@@ -154,7 +174,7 @@ public class SolidLineRenderer extends Renderer {
             return;
         }
         int fudgeFactor = mKeyguardShowing ? mDbFuzzFactor * 4 : mDbFuzzFactor;
-        for (int i = 0; i < mUnits && i * 2 + 3 < fft.length; i++) {
+        for (int i = 0; i < (mCenterMirrored ? (mUnits / 2) : mUnits) && i * 2 + 3 < fft.length; i++) {
             if (mValueAnimators[i] == null) continue;
             mValueAnimators[i].cancel();
             byte rfk = fft[i * 2 + 2];
@@ -168,13 +188,60 @@ public class SolidLineRenderer extends Renderer {
                 dbValue = mFFTAverage[i].average(dbValue);
             }
             if (mVertical) {
-                mValueAnimators[i].setFloatValues(mFFTPoints[i * 4],
-                        mFFTPoints[2] - (dbValue * fudgeFactor));
+                if (mGravity == GRAVITY_TOP) {
+                    mValueAnimators[i].setFloatValues(mFFTPoints[i * 4],
+                            dbValue * fudgeFactor);
+                } else if (mGravity == GRAVITY_BOTTOM || mGravity == GRAVITY_CENTER) {
+                    mValueAnimators[i].setFloatValues(mFFTPoints[i * 4],
+                            mFFTPoints[2] - (dbValue * fudgeFactor));
+                }
             } else {
-                mValueAnimators[i].setFloatValues(mFFTPoints[i * 4 + 1],
-                        mFFTPoints[3] - (dbValue * fudgeFactor));
+                if (mGravity == GRAVITY_BOTTOM || mGravity == GRAVITY_CENTER) {
+                    mValueAnimators[i].setFloatValues(mFFTPoints[i * 4 + 1],
+                            mFFTPoints[3] - (dbValue * fudgeFactor));
+                } else if (mGravity == GRAVITY_TOP) {
+                    mValueAnimators[i].setFloatValues(mFFTPoints[i * 4 + 1],
+                            mFFTPoints[3] + (dbValue * fudgeFactor));
+                }
             }
             mValueAnimators[i].start();
+        }
+        if (mCenterMirrored) {
+            for (int i = mUnits / 2; i < mUnits && i * 2 + 3 < fft.length; i++) {
+                int j = mUnits - (i + 1 - mUnits / 2);
+                if (mValueAnimators[i] == null) continue;
+                mValueAnimators[i].cancel();
+                byte rfk = fft[j * 2 + 2];
+                byte ifk = fft[j * 2 + 3];
+                float magnitude = rfk * rfk + ifk * ifk;
+                int dbValue = magnitude > 0 ? (int) (10 * Math.log10(magnitude)) : 0;
+                if (mSmoothingEnabled) {
+                    if (mFFTAverage == null) {
+                        setupFFTAverage();
+                    }
+                    if (j < mFFTAverage.length) {
+                        dbValue = mFFTAverage[j].average(dbValue);
+                    }
+                }
+                if (mVertical) {
+                    if (mGravity == GRAVITY_TOP) {
+                        mValueAnimators[i].setFloatValues(mFFTPoints[i * 4],
+                                dbValue * fudgeFactor);
+                    } else if (mGravity == GRAVITY_BOTTOM || mGravity == GRAVITY_CENTER) {
+                        mValueAnimators[i].setFloatValues(mFFTPoints[i * 4],
+                                mFFTPoints[2] - (dbValue * fudgeFactor));
+                    }
+                } else {
+                    if (mGravity == GRAVITY_BOTTOM || mGravity == GRAVITY_CENTER) {
+                        mValueAnimators[i].setFloatValues(mFFTPoints[i * 4 + 1],
+                                mFFTPoints[3] - (dbValue * fudgeFactor));
+                    } else if (mGravity == GRAVITY_TOP) {
+                        mValueAnimators[i].setFloatValues(mFFTPoints[i * 4 + 1],
+                                mFFTPoints[3] + (dbValue * fudgeFactor));
+                    }
+                }
+                mValueAnimators[i].start();
+            }
         }
     }
 
@@ -226,6 +293,14 @@ public class SolidLineRenderer extends Renderer {
             resolver.registerContentObserver(
                     Settings.Secure.getUriFor(Settings.Secure.PULSE_SMOOTHING_ENABLED), false, this,
                     UserHandle.USER_ALL);
+            resolver.registerContentObserver(
+                    Settings.Secure.getUriFor(Settings.Secure.PULSE_CENTER_MIRRORED), false,
+                    this,
+                    UserHandle.USER_ALL);
+            resolver.registerContentObserver(
+                    Settings.Secure.getUriFor(Settings.Secure.PULSE_CUSTOM_GRAVITY), false,
+                    this,
+                    UserHandle.USER_ALL);
         }
 
         @Override
@@ -244,6 +319,11 @@ public class SolidLineRenderer extends Renderer {
                     Settings.Secure.PULSE_SMOOTHING_ENABLED, 0, UserHandle.USER_CURRENT) == 1;
             boolean rounded = Settings.Secure.getIntForUser(resolver,
                     Settings.Secure.PULSE_SOLID_UNITS_ROUNDED, 0, UserHandle.USER_CURRENT) == 1;
+            mCenterMirrored = Settings.Secure.getIntForUser(resolver,
+                    Settings.Secure.PULSE_CENTER_MIRRORED, 0, UserHandle.USER_CURRENT) == 1;
+            mGravity = Settings.Secure.getIntForUser(
+                    resolver, Settings.Secure.PULSE_CUSTOM_GRAVITY, 0,
+                    UserHandle.USER_CURRENT);
 
             int units = Settings.Secure.getIntForUser(
                     resolver, Settings.Secure.PULSE_SOLID_UNITS_COUNT, 64,

@@ -104,6 +104,7 @@ public class VisualizerStreamHandler {
 
             if (mVisualizer == null) {
                 try {
+                    // Use 0 for master output mix - this should capture all audio regardless of routing
                     mVisualizer = new Visualizer(0);
                 } catch (Exception e) {
                     mVisualizer = null;

@@ -136,6 +136,18 @@ public class PulseControllerImpl implements
                         doLinkage();
                     }
                 }
+            } else if (AudioManager.ACTION_HEADSET_PLUG.equals(action)
+                    || AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED.equals(action)
+                    || android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED.equals(action)) {
+                // Audio routing changed - reinitialize visualizer
+                Log.d(TAG, "Audio routing changed: " + action);
+                if (mLinked) {
+                    // Reconnect visualizer to pick up new audio route
+                    mHandler.postDelayed(() -> {
+                        doSilentUnlinkVisualizer();
+                        mHandler.postDelayed(() -> doLinkVisualizer(), 100);
+                    }, 100);
+                }
             }
         }
     };
@@ -370,6 +382,9 @@ public class PulseControllerImpl implements
         filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
         filter.addAction(AudioManager.STREAM_MUTE_CHANGED_ACTION);
         filter.addAction(AudioManager.VOLUME_CHANGED_ACTION);
+        filter.addAction(AudioManager.ACTION_HEADSET_PLUG);
+        filter.addAction(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED);
+        filter.addAction(android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED);
         context.registerReceiverAsUser(mBroadcastReceiver, UserHandle.ALL, filter, null, null);
         mSettingsObserver = new SettingsObserver(mHandler);
         mSettingsObserver.register();

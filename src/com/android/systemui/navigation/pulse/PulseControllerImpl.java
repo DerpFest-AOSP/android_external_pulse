@@ -80,6 +80,7 @@ public class PulseControllerImpl implements
     private static final String TAG = PulseControllerImpl.class.getSimpleName();
     private static final int RENDER_STYLE_FADING_BARS = 0;
     private static final int RENDER_STYLE_SOLID_LINES = 1;
+    private static final int RENDER_STYLE_NEON = 2;
 
     private final Context mContext;
     private final AudioManager mAudioManager;
@@ -496,6 +497,8 @@ public class PulseControllerImpl implements
     private Renderer getRenderer() {
         if (mPulseStyle == RENDER_STYLE_SOLID_LINES)
             return new SolidLineRenderer(mContext, mHandler, mPulseView, mColorController);
+        else if (mPulseStyle == RENDER_STYLE_NEON)
+            return new NeonStyleRenderer(mContext, mHandler, mPulseView, mColorController);
         return new FadingBlockRenderer(mContext, mHandler, mPulseView, mColorController);
     }
 

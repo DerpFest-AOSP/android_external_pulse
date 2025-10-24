@@ -455,6 +455,9 @@ public class PulseControllerImpl implements
         }
         mRenderer = getRenderer();
         mColorController.setRenderer(mRenderer);
+        if (mPulseView.getWidth() > 0 && mPulseView.getHeight() > 0) {
+            mRenderer.onSizeChanged(mPulseView.getWidth(), mPulseView.getHeight(), 0, 0);
+        }
         if (isRendering) {
             mRenderer.onStreamAnalyzed(true);
             mStreamHandler.resume();

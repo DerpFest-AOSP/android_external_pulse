@@ -158,6 +158,10 @@ public class NeonStyleRenderer extends Renderer {
         mCorePaint.setStrokeWidth(coreWidth);
         mGlowPaint.setStrokeWidth(glowWidth);
         
+        // Update stroke caps based on rounded setting
+        mCorePaint.setStrokeCap(mRounded ? Paint.Cap.ROUND : Paint.Cap.BUTT);
+        mGlowPaint.setStrokeCap(mRounded ? Paint.Cap.ROUND : Paint.Cap.BUTT);
+        
         for (int i = 0; i < mUnits; i++) {
             mFFTPoints[i * 4] = mFFTPoints[i * 4 + 2] = i * barUnit + (barWidth / 2);
             mFFTPoints[i * 4 + 1] = mHeight;
@@ -175,6 +179,10 @@ public class NeonStyleRenderer extends Renderer {
         float glowWidth = (barHeight * 0.8f);
         mCorePaint.setStrokeWidth(coreWidth);
         mGlowPaint.setStrokeWidth(glowWidth);
+        
+        // Update stroke caps based on rounded setting
+        mCorePaint.setStrokeCap(mRounded ? Paint.Cap.ROUND : Paint.Cap.BUTT);
+        mGlowPaint.setStrokeCap(mRounded ? Paint.Cap.ROUND : Paint.Cap.BUTT);
         
         for (int i = 0; i < mUnits; i++) {
             mFFTPoints[i * 4 + 1] = mFFTPoints[i * 4 + 3] = i * barUnit + (barHeight / 2);
@@ -344,7 +352,7 @@ public class NeonStyleRenderer extends Renderer {
             mSmoothingEnabled = Settings.Secure.getIntForUser(resolver,
                     Settings.Secure.PULSE_SMOOTHING_ENABLED, 0,
                     UserHandle.USER_CURRENT) == 1;
-            mRounded = Settings.Secure.getIntForUser(resolver,
+            boolean rounded = Settings.Secure.getIntForUser(resolver,
                     Settings.Secure.PULSE_SOLID_UNITS_ROUNDED, 0,
                     UserHandle.USER_CURRENT) == 1;
             mGravity = Settings.Secure.getIntForUser(resolver,
@@ -356,7 +364,15 @@ public class NeonStyleRenderer extends Renderer {
             mVerticalMirror = Settings.Secure.getIntForUser(resolver,
                     Settings.Secure.PULSE_VERTICAL_MIRROR, 0,
                     UserHandle.USER_CURRENT) == 1;
-            onSizeChanged(0, 0, 0, 0);
+            
+            if (rounded != mRounded) {
+                // If only rounded setting changed, still need to update stroke cap
+                mRounded = rounded;
+                onSizeChanged(0, 0, 0, 0);
+            } else {
+                mRounded = rounded;
+                onSizeChanged(0, 0, 0, 0);
+            }
         }
 
         @Override

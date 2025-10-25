@@ -65,8 +65,8 @@ public class ParticleSystemRenderer extends Renderer {
     private float mTrebleIntensity = 0f;
     
     // Particle system settings
-    private int mMaxParticles = 300;
-    private float mParticleSize = 3f;
+    private int mMaxParticles;
+    private float mParticleSize;
     private float mGravity = 0.2f;
     private float mDamping = 0.98f;
     private float mSpawnRate = 0.5f;
@@ -102,6 +102,7 @@ public class ParticleSystemRenderer extends Renderer {
         
         mObserver = new CMRendererObserver(handler);
         mObserver.updateSettings();
+        mObserver.register();
     }
 
     @Override
@@ -455,10 +456,10 @@ public class ParticleSystemRenderer extends Renderer {
         void register() {
             ContentResolver resolver = mContext.getContentResolver();
             resolver.registerContentObserver(
-                    Settings.Secure.getUriFor(Settings.Secure.PULSE_SOLID_UNITS_COUNT),
+                    Settings.Secure.getUriFor(Settings.Secure.PULSE_PARTICLE_COUNT),
                     false, this, UserHandle.USER_ALL);
             resolver.registerContentObserver(
-                    Settings.Secure.getUriFor(Settings.Secure.PULSE_SOLID_UNITS_OPACITY),
+                    Settings.Secure.getUriFor(Settings.Secure.PULSE_PARTICLE_SIZE),
                     false, this, UserHandle.USER_ALL);
             resolver.registerContentObserver(
                     Settings.Secure.getUriFor(Settings.Secure.PULSE_SMOOTHING_ENABLED),
@@ -481,14 +482,20 @@ public class ParticleSystemRenderer extends Renderer {
         void updateSettings() {
             ContentResolver resolver = mContext.getContentResolver();
             mMaxParticles = Settings.Secure.getIntForUser(resolver,
-                    Settings.Secure.PULSE_SOLID_UNITS_COUNT, 150,
+                    Settings.Secure.PULSE_PARTICLE_COUNT, 300,
                     UserHandle.USER_CURRENT);
-            mParticleSize = Settings.Secure.getIntForUser(resolver,
-                    Settings.Secure.PULSE_SOLID_UNITS_OPACITY, 3,
+            mParticleSize = (float) Settings.Secure.getIntForUser(resolver,
+                    Settings.Secure.PULSE_PARTICLE_SIZE, 3,
                     UserHandle.USER_CURRENT);
             mSpawnRate = Settings.Secure.getIntForUser(resolver,
                     Settings.Secure.PULSE_SMOOTHING_ENABLED, 0,
                     UserHandle.USER_CURRENT) == 1 ? 0.5f : 0.3f;
+            
+            // Reinitialize particles when settings change
+            if (mWidth > 0 && mHeight > 0) {
+                mParticles.clear();
+                initializeParticleSystem();
+            }
         }
 
         @Override

@@ -150,12 +150,22 @@ public class ParticleSystemRenderer extends Renderer {
         particle.midReactive = mRandom.nextFloat() < 0.4f;
         particle.trebleReactive = mRandom.nextFloat() < 0.3f;
         
+        // Color variation based on frequency response
+        particle.color = getParticleColor(particle);
+        
         mParticles.add(particle);
     }
 
     @Override
     public void onStreamAnalyzed(boolean isValid) {
         mIsValidStream = isValid;
+    }
+
+    @Override
+    public void onVisualizerLinkChanged(boolean linked) {
+        if (!linked) {
+            mColorController.stopLavaLamp();
+        }
     }
 
     @Override
@@ -174,6 +184,9 @@ public class ParticleSystemRenderer extends Renderer {
         if (!mIsAnimating) {
             startAnimation();
         }
+        
+        // Start lava lamp if in lava lamp mode
+        mColorController.startLavaLamp();
         
         // Update existing particles
         updateParticles();
@@ -299,8 +312,43 @@ public class ParticleSystemRenderer extends Renderer {
     }
 
     private void updateParticleColors() {
+        // Update existing particles with new color variations
         for (Particle particle : mParticles) {
-            particle.color = mColor;
+            particle.color = getParticleColor(particle);
+        }
+        
+        // Update paint colors for new particles
+        updatePaintColors();
+    }
+    
+    private void updatePaintColors() {
+        // Update particle paint with current color
+        mParticlePaint.setColor(mColor);
+        
+        // Update trail paint with semi-transparent version
+        int trailColor = Color.argb(50, Color.red(mColor), Color.green(mColor), Color.blue(mColor));
+        mTrailPaint.setColor(trailColor);
+    }
+    
+    private int getParticleColor(Particle particle) {
+        int baseColor = mColor;
+        int r = Color.red(baseColor);
+        int g = Color.green(baseColor);
+        int b = Color.blue(baseColor);
+        
+        // Create color variations based on frequency response
+        if (particle.bassReactive) {
+            // Bass particles - warmer colors (more red/orange)
+            return Color.argb(255, Math.min(255, r + 50), g, Math.max(0, b - 30));
+        } else if (particle.midReactive) {
+            // Mid particles - balanced colors (slight green tint)
+            return Color.argb(255, r, Math.min(255, g + 30), b);
+        } else if (particle.trebleReactive) {
+            // Treble particles - cooler colors (more blue/cyan)
+            return Color.argb(255, Math.max(0, r - 30), g, Math.min(255, b + 50));
+        } else {
+            // Default particles - use base color
+            return baseColor;
         }
     }
 
@@ -323,10 +371,12 @@ public class ParticleSystemRenderer extends Renderer {
     }
 
     private void drawParticleTrails(Canvas canvas) {
-        mTrailPaint.setColor(Color.argb(50, Color.red(mColor), Color.green(mColor), Color.blue(mColor)));
-        
         for (Particle particle : mParticles) {
             if (particle.life > 0.5f) {
+                // Use particle's individual color for trail
+                int trailColor = Color.argb(50, Color.red(particle.color), Color.green(particle.color), Color.blue(particle.color));
+                mTrailPaint.setColor(trailColor);
+                
                 // Draw trail based on velocity
                 float trailLength = (float) Math.min(20f, Math.sqrt(particle.vx * particle.vx + particle.vy * particle.vy) * 2f);
                 float endX = particle.x - particle.vx * trailLength;

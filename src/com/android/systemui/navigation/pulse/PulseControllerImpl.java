@@ -81,6 +81,7 @@ public class PulseControllerImpl implements
     private static final int RENDER_STYLE_FADING_BARS = 0;
     private static final int RENDER_STYLE_SOLID_LINES = 1;
     private static final int RENDER_STYLE_NEON = 2;
+    private static final int RENDER_STYLE_PARTICLE = 3;
 
     private final Context mContext;
     private final AudioManager mAudioManager;
@@ -502,6 +503,8 @@ public class PulseControllerImpl implements
             return new SolidLineRenderer(mContext, mHandler, mPulseView, mColorController);
         else if (mPulseStyle == RENDER_STYLE_NEON)
             return new NeonStyleRenderer(mContext, mHandler, mPulseView, mColorController);
+        else if (mPulseStyle == RENDER_STYLE_PARTICLE)
+            return new ParticleSystemRenderer(mContext, mHandler, mPulseView, mColorController);
         return new FadingBlockRenderer(mContext, mHandler, mPulseView, mColorController);
     }
 

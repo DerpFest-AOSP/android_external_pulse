@@ -44,6 +44,7 @@ public class ColorController extends ContentObserver
     public static final int COLOR_TYPE_USER = 1;
     public static final int COLOR_TYPE_LAVALAMP = 2;
     public static final int COLOR_TYPE_AUTO = 3;
+    public static final int COLOR_TYPE_GRADIENT = 4;
     public static final int LAVA_LAMP_SPEED_DEF = 10000;
     private static final String TAG = "ColorController";
 
@@ -122,6 +123,8 @@ public class ColorController extends ContentObserver
                 startLavaLamp();
             } else if (mColorType == COLOR_TYPE_AUTO) {
                 mRenderer.onUpdateColor(mAlbumColor);
+            } else if (mColorType == COLOR_TYPE_GRADIENT) {
+                mRenderer.onUpdateGradient();
             }
         }
     }

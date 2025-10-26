@@ -30,8 +30,10 @@ import android.content.res.Configuration;
 import android.database.ContentObserver;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Shader;
 import android.graphics.PointF;
 import android.net.Uri;
 import android.os.Handler;
@@ -48,6 +50,16 @@ import java.util.Random;
 
 public class ParticleSystemRenderer extends Renderer {
     private static final String TAG = "ParticleSystemRenderer";
+    
+    private static final int[] RAINBOW_COLORS = {
+        0xFFFF0000, // Red
+        0xFFFF7F00, // Orange
+        0xFFFFFF00, // Yellow
+        0xFF00FF00, // Green
+        0xFF0000FF, // Blue
+        0xFF4B0082, // Indigo
+        0xFF9400D3, // Violet
+    };
     private static final int GRAVITY_BOTTOM = 0;
     private static final int GRAVITY_TOP = 1;
     private static final int GRAVITY_CENTER = 2;
@@ -72,6 +84,7 @@ public class ParticleSystemRenderer extends Renderer {
     private float mSpawnRate = 0.5f;
     private boolean mShowTrails = true;
     private boolean mShowConnections = false;
+    private boolean mUseGradient = false;
     
     // View properties
     private int mWidth, mHeight;
@@ -309,6 +322,13 @@ public class ParticleSystemRenderer extends Renderer {
     @Override
     public void onUpdateColor(int color) {
         mColor = color;
+        mUseGradient = false;
+        updateParticleColors();
+    }
+
+    @Override
+    public void onUpdateGradient() {
+        mUseGradient = true;
         updateParticleColors();
     }
 
@@ -332,6 +352,16 @@ public class ParticleSystemRenderer extends Renderer {
     }
     
     private int getParticleColor(Particle particle) {
+        if (mUseGradient) {
+            // For gradient mode, use rainbow colors based on particle position
+            // Use particle position to determine color
+            float normalizedX = particle.x / mWidth;
+            int colorIndex = (int) (normalizedX * (RAINBOW_COLORS.length - 1));
+            colorIndex = Math.max(0, Math.min(RAINBOW_COLORS.length - 1, colorIndex));
+            
+            return RAINBOW_COLORS[colorIndex];
+        }
+        
         int baseColor = mColor;
         int r = Color.red(baseColor);
         int g = Color.green(baseColor);

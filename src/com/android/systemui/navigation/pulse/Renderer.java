@@ -86,5 +86,7 @@ public abstract class Renderer implements VisualizerStreamHandler.Listener {
 
     public void onUpdateColor(int color) {}
 
+    public void onUpdateGradient() {}
+
     public boolean isValidStream() { return mIsValidStream; }
 }

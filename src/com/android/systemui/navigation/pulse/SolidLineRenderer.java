@@ -29,7 +29,11 @@ import android.content.res.Configuration;
 import android.database.ContentObserver;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Shader;
+import android.graphics.SweepGradient;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.UserHandle;
@@ -41,6 +45,17 @@ public class SolidLineRenderer extends Renderer {
     private static final int GRAVITY_BOTTOM = 0;
     private static final int GRAVITY_TOP = 1;
     private static final int GRAVITY_CENTER = 2;
+    
+    private static final int[] RAINBOW_COLORS = {
+        0xFFFF0000, // Red
+        0xFFFF7F00, // Orange
+        0xFFFFFF00, // Yellow
+        0xFF00FF00, // Green
+        0xFF0000FF, // Blue
+        0xFF4B0082, // Indigo
+        0xFF9400D3, // Violet
+        0xFFFF0000  // Red (to complete the cycle)
+    };
     private final Paint mPaint;
     private int mUnitsOpacity = 255;
     private int mColor = Color.WHITE;
@@ -56,7 +71,12 @@ public class SolidLineRenderer extends Renderer {
     private boolean mRounded;
     private boolean mCenterMirrored;
     private boolean mVerticalMirror;
+    private boolean mUseGradient;
     private final CMRendererObserver mObserver;
+    
+    // Gradient animation
+    private ValueAnimator mGradientAnimator;
+    private float mGradientRotation = 0f;
 
     public SolidLineRenderer(Context context, Handler handler, PulseView view,
             ColorController colorController) {
@@ -156,6 +176,9 @@ public class SolidLineRenderer extends Renderer {
                 setVerticalPoints();
             } else {
                 setPortraitPoints();
+            }
+            if (mUseGradient) {
+                updateGradient();
             }
         }
     }
@@ -260,11 +283,6 @@ public class SolidLineRenderer extends Renderer {
         }
     }
 
-    @Override
-    public void destroy() {
-        mContext.getContentResolver().unregisterContentObserver(mObserver);
-        mColorController.stopLavaLamp();
-    }
 
     @Override
     public void onVisualizerLinkChanged(boolean linked) {
@@ -276,7 +294,83 @@ public class SolidLineRenderer extends Renderer {
     @Override
     public void onUpdateColor(int color) {
         mColor = color;
+        mUseGradient = false;
+        stopGradientAnimation();
+        mPaint.setShader(null);
         mPaint.setColor(ColorUtils.setAlphaComponent(mColor, mUnitsOpacity));
+    }
+
+    @Override
+    public void onUpdateGradient() {
+        mUseGradient = true;
+        updateGradient();
+        startGradientAnimation();
+    }
+
+    private void updateGradient() {
+        if (mWidth == 0 || mHeight == 0) {
+            return;
+        }
+
+        if (mVertical) {
+            // For vertical orientation, use horizontal gradient with animation
+            float offset = (mGradientRotation / 360f) * mWidth;
+            LinearGradient gradient = new LinearGradient(
+                -offset, 0f, mWidth - offset, 0f,
+                RAINBOW_COLORS, null, Shader.TileMode.REPEAT);
+            mPaint.setShader(gradient);
+        } else {
+            // For horizontal orientation, use vertical gradient with animation
+            float offset = (mGradientRotation / 360f) * mHeight;
+            LinearGradient gradient = new LinearGradient(
+                0f, -offset, 0f, mHeight - offset,
+                RAINBOW_COLORS, null, Shader.TileMode.REPEAT);
+            mPaint.setShader(gradient);
+        }
+    }
+
+    private void startGradientAnimation() {
+        if (!mUseGradient || mPaint.getShader() == null || mWidth == 0 || mHeight == 0) return;
+        if (mGradientAnimator != null && mGradientAnimator.isRunning()) return;
+
+        mGradientAnimator = ValueAnimator.ofFloat(0f, 360f);
+        mGradientAnimator.setDuration(3000); // 3 second cycle
+        mGradientAnimator.setRepeatCount(ValueAnimator.INFINITE);
+        mGradientAnimator.setRepeatMode(ValueAnimator.RESTART);
+        mGradientAnimator.setInterpolator(new android.view.animation.LinearInterpolator());
+        mGradientAnimator.addUpdateListener(animation -> {
+            mGradientRotation = (Float) animation.getAnimatedValue();
+            updateGradient();
+            postInvalidate();
+        });
+        mGradientAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                mGradientAnimator = null;
+                mGradientRotation = 0f;
+            }
+            @Override
+            public void onAnimationCancel(android.animation.Animator animation) {
+                mGradientAnimator = null;
+                mGradientRotation = 0f;
+            }
+        });
+        mGradientAnimator.start();
+    }
+
+    private void stopGradientAnimation() {
+        if (mGradientAnimator != null) {
+            mGradientAnimator.cancel();
+            mGradientAnimator = null;
+        }
+        mGradientRotation = 0f;
+    }
+
+    @Override
+    public void destroy() {
+        stopGradientAnimation();
+        mContext.getContentResolver().unregisterContentObserver(mObserver);
+        mColorController.stopLavaLamp();
     }
 
     private class CMRendererObserver extends ContentObserver {

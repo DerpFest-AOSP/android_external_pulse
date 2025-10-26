@@ -186,17 +186,21 @@ public class WaveformRenderer extends Renderer {
     public void onFFTUpdate(byte[] fft) {
         if (fft == null || fft.length < mUnits * 2 + 2) return;
         
-        int fudgeFactor = mKeyguardShowing ? 4 : 2;
+        // Use more detailed FFT data for sharper peaks
+        int fudgeFactor = mKeyguardShowing ? 6 : 3;
         
         for (int i = 0; i < mUnits; i++) {
             if (i * 2 + 3 < fft.length) {
                 int rfk = fft[i * 2 + 2];
                 int ifk = fft[i * 2 + 3];
                 int magnitude = (rfk * rfk + ifk * ifk);
-                int dbValue = magnitude > 0 ? (int) (10 * Math.log10(magnitude)) : 0;
                 
+                // More aggressive scaling for sharper peaks
+                int dbValue = magnitude > 0 ? (int) (15 * Math.log10(magnitude)) : 0;
+                
+                // Less smoothing for more detailed peaks
                 if (mSmoothingEnabled) {
-                    dbValue = mFFTAverage[i].average(dbValue);
+                    dbValue = mFFTAverage[i].average(dbValue * 2) / 2;
                 }
                 
                 int animVal = dbValue * fudgeFactor;
@@ -273,22 +277,13 @@ public class WaveformRenderer extends Renderer {
         mFillPath.moveTo(startX, mHeight);
         mFillPath.lineTo(startX, startY);
         
-        // Create smooth curve through all points
+        // Create detailed peaks with individual line segments
         for (int i = 1; i < mUnits; i++) {
             float x = mFFTPoints[i * 4];
             float y = mFFTPoints[i * 4 + 1];
             
-            // Use quadratic curves for smooth waveform
-            if (i < mUnits - 1) {
-                float nextX = mFFTPoints[(i + 1) * 4];
-                float nextY = mFFTPoints[(i + 1) * 4 + 1];
-                float controlX = (x + nextX) / 2f;
-                float controlY = (y + nextY) / 2f;
-                mWaveformPath.quadTo(x, y, controlX, controlY);
-            } else {
-                mWaveformPath.lineTo(x, y);
-            }
-            
+            // Draw individual line segments for sharp peaks
+            mWaveformPath.lineTo(x, y);
             mFillPath.lineTo(x, y);
         }
         
@@ -308,22 +303,13 @@ public class WaveformRenderer extends Renderer {
         mFillPath.moveTo(0, startY);
         mFillPath.lineTo(startX, startY);
         
-        // Create smooth curve through all points
+        // Create detailed peaks with individual line segments
         for (int i = 1; i < mUnits; i++) {
             float x = mFFTPoints[i * 4];
             float y = mFFTPoints[i * 4 + 1];
             
-            // Use quadratic curves for smooth waveform
-            if (i < mUnits - 1) {
-                float nextX = mFFTPoints[(i + 1) * 4];
-                float nextY = mFFTPoints[(i + 1) * 4 + 1];
-                float controlX = (x + nextX) / 2f;
-                float controlY = (y + nextY) / 2f;
-                mWaveformPath.quadTo(x, y, controlX, controlY);
-            } else {
-                mWaveformPath.lineTo(x, y);
-            }
-            
+            // Draw individual line segments for sharp peaks
+            mWaveformPath.lineTo(x, y);
             mFillPath.lineTo(x, y);
         }
         

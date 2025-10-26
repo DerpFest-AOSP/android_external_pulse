@@ -131,26 +131,28 @@ public class WaveformRenderer extends Renderer {
     
     @Override
     public void onSizeChanged(int w, int h, int oldw, int oldh) {
-        mWidth = w;
-        mHeight = h;
-        mVertical = mContext.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
-        
-        if (mFFTAverage == null || mFFTAverage.length != mUnits) {
-            mFFTAverage = new FFTAverage[mUnits];
-            for (int i = 0; i < mUnits; i++) {
-                mFFTAverage[i] = new FFTAverage();
+        if (mView.getWidth() > 0 && mView.getHeight() > 0) {
+            mWidth = mView.getWidth();
+            mHeight = mView.getHeight();
+            mVertical = mContext.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+            
+            if (mFFTAverage == null || mFFTAverage.length != mUnits) {
+                mFFTAverage = new FFTAverage[mUnits];
+                for (int i = 0; i < mUnits; i++) {
+                    mFFTAverage[i] = new FFTAverage();
+                }
             }
+            
+            mFFTPoints = new float[mUnits * 4];
+            
+            if (mVertical) {
+                setVerticalPoints();
+            } else {
+                setPortraitPoints();
+            }
+            
+            loadValueAnimators();
         }
-        
-        mFFTPoints = new float[mUnits * 4];
-        
-        if (mVertical) {
-            setVerticalPoints();
-        } else {
-            setPortraitPoints();
-        }
-        
-        loadValueAnimators();
     }
     
     private void setPortraitPoints() {

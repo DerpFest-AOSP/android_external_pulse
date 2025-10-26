@@ -59,9 +59,9 @@ public class WaveformRenderer extends Renderer {
     private boolean mRounded;
     private boolean mCenterMirrored;
     private boolean mVerticalMirror;
-    private boolean mShowFill = true;
-    private boolean mShowOutline = true;
-    private float mStrokeWidth = 3f;
+    private boolean mShowFill;
+    private boolean mShowOutline;
+    private float mStrokeWidth;
     private final CMRendererObserver mObserver;
     
     public WaveformRenderer(Context context, Handler handler, PulseView view, ColorController colorController) {
@@ -88,6 +88,7 @@ public class WaveformRenderer extends Renderer {
         mDbFuzzFactor = 5;
         mObserver = new CMRendererObserver(handler);
         mObserver.updateSettings();
+        mObserver.register();
         loadValueAnimators();
     }
     
@@ -383,6 +384,15 @@ public class WaveformRenderer extends Renderer {
             resolver.registerContentObserver(
                     Settings.Secure.getUriFor(Settings.Secure.PULSE_VERTICAL_MIRROR),
                     false, this, UserHandle.USER_ALL);
+            resolver.registerContentObserver(
+                    Settings.Secure.getUriFor(Settings.Secure.PULSE_WAVEFORM_SHOW_FILL),
+                    false, this, UserHandle.USER_ALL);
+            resolver.registerContentObserver(
+                    Settings.Secure.getUriFor(Settings.Secure.PULSE_WAVEFORM_SHOW_OUTLINE),
+                    false, this, UserHandle.USER_ALL);
+            resolver.registerContentObserver(
+                    Settings.Secure.getUriFor(Settings.Secure.PULSE_WAVEFORM_STROKE_WIDTH),
+                    false, this, UserHandle.USER_ALL);
         }
         
         void unregister() {
@@ -413,8 +423,18 @@ public class WaveformRenderer extends Renderer {
                     Settings.Secure.PULSE_VERTICAL_MIRROR, 0,
                     UserHandle.USER_CURRENT) == 1;
             
-            // Update stroke width based on rounded setting
-            mStrokeWidth = mRounded ? 4f : 2f;
+            // Waveform-specific settings
+            mShowFill = Settings.Secure.getIntForUser(resolver,
+                    Settings.Secure.PULSE_WAVEFORM_SHOW_FILL, 1,
+                    UserHandle.USER_CURRENT) == 1;
+            mShowOutline = Settings.Secure.getIntForUser(resolver,
+                    Settings.Secure.PULSE_WAVEFORM_SHOW_OUTLINE, 1,
+                    UserHandle.USER_CURRENT) == 1;
+            mStrokeWidth = (float) Settings.Secure.getIntForUser(resolver,
+                    Settings.Secure.PULSE_WAVEFORM_STROKE_WIDTH, 3,
+                    UserHandle.USER_CURRENT);
+            
+            // Update stroke width and cap
             mWaveformPaint.setStrokeWidth(mStrokeWidth);
             mWaveformPaint.setStrokeCap(mRounded ? Paint.Cap.ROUND : Paint.Cap.BUTT);
             

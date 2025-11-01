@@ -328,13 +328,9 @@ public class WaveformRenderer extends Renderer {
     private void buildHorizontalWaveform() {
         if (mUnits <= 0) return;
         
-        // Ensure minimum baseline height (2dp converted to pixels)
-        float minBaselineHeight = 2f * mContext.getResources().getDisplayMetrics().density;
-        float baselineY = mHeight - minBaselineHeight;
-        
         // Start the path
         float startX = mFFTPoints[0];
-        float startY = Math.max(mFFTPoints[1], baselineY);
+        float startY = mFFTPoints[1];
         
         mWaveformPath.moveTo(startX, startY);
         mFillPath.moveTo(startX, mHeight);
@@ -343,7 +339,7 @@ public class WaveformRenderer extends Renderer {
         // Create detailed peaks with individual line segments
         for (int i = 1; i < mUnits; i++) {
             float x = mFFTPoints[i * 4];
-            float y = Math.max(mFFTPoints[i * 4 + 1], baselineY);
+            float y = mFFTPoints[i * 4 + 1];
             
             // Draw individual line segments for sharp peaks
             mWaveformPath.lineTo(x, y);
@@ -358,12 +354,8 @@ public class WaveformRenderer extends Renderer {
     private void buildVerticalWaveform() {
         if (mUnits <= 0) return;
         
-        // Ensure minimum baseline width (2dp converted to pixels)
-        float minBaselineWidth = 2f * mContext.getResources().getDisplayMetrics().density;
-        float baselineX = minBaselineWidth;
-        
         // Start the path
-        float startX = Math.max(mFFTPoints[0], baselineX);
+        float startX = mFFTPoints[0];
         float startY = mFFTPoints[1];
         
         mWaveformPath.moveTo(startX, startY);
@@ -372,7 +364,7 @@ public class WaveformRenderer extends Renderer {
         
         // Create detailed peaks with individual line segments
         for (int i = 1; i < mUnits; i++) {
-            float x = Math.max(mFFTPoints[i * 4], baselineX);
+            float x = mFFTPoints[i * 4];
             float y = mFFTPoints[i * 4 + 1];
             
             // Draw individual line segments for sharp peaks

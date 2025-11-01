@@ -79,6 +79,10 @@ public class FadingBlockRenderer extends Renderer {
     // Gradient animation
     private ValueAnimator mGradientAnimator;
     private float mGradientRotation = 0f;
+    private LinearGradient mCachedGradient;
+    private final Matrix mGradientMatrix;
+    private int mCachedGradientWidth;
+    private int mCachedGradientHeight;
 
     public FadingBlockRenderer(Context context, Handler handler, PulseView view,
             ColorController colorController) {
@@ -89,6 +93,7 @@ public class FadingBlockRenderer extends Renderer {
         mFadePaint.setColor(Color.argb(200, 255, 255, 255));
         mFadePaint.setXfermode(new PorterDuffXfermode(Mode.MULTIPLY));
         mMatrix = new Matrix();
+        mGradientMatrix = new Matrix();
         mObserver.updateSettings();
         mPaint.setAntiAlias(true);
         onSizeChanged(0, 0, 0, 0);
@@ -216,6 +221,8 @@ public class FadingBlockRenderer extends Renderer {
         }
         if (mCanvas != null && mFFTPoints != null) {
             mCanvas.drawLines(mFFTPoints, mPaint);
+            // Apply fade effect using MULTIPLY mode for the intended visual effect
+            // Using drawPaint() is more efficient than drawColor() as it reuses the Paint object
             mCanvas.drawPaint(mFadePaint);
         }
         postInvalidate();
@@ -234,8 +241,13 @@ public class FadingBlockRenderer extends Renderer {
             mWidth = mView.getWidth();
             mHeight = mView.getHeight();
             mVertical = mContext.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+            // Recycle old bitmap before creating new one to prevent memory leaks
+            if (mCanvasBitmap != null && !mCanvasBitmap.isRecycled()) {
+                mCanvasBitmap.recycle();
+            }
             mCanvasBitmap = Bitmap.createBitmap(mWidth, mHeight, Config.ARGB_8888);
             mCanvas = new Canvas(mCanvasBitmap);
+            // New bitmap is already transparent, no need to clear
             if (mUseGradient) {
                 updateGradient();
             }
@@ -299,6 +311,9 @@ public class FadingBlockRenderer extends Renderer {
         mUseGradient = false;
         stopGradientAnimation();
         mPaint.setShader(null);
+        mCachedGradient = null;
+        mCachedGradientWidth = 0;
+        mCachedGradientHeight = 0;
         mPaint.setColor(color);
     }
 
@@ -314,20 +329,36 @@ public class FadingBlockRenderer extends Renderer {
             return;
         }
 
+        // Create gradient once and reuse it with Matrix transformation for better performance
+        if (mCachedGradient == null || mCachedGradientWidth != mWidth || 
+            mCachedGradientHeight != mHeight) {
+            if (mVertical) {
+                // For vertical orientation, create horizontal gradient that spans 2x width for seamless tiling
+                mCachedGradient = new LinearGradient(
+                    0f, 0f, mWidth * 2f, 0f,
+                    RAINBOW_COLORS, null, Shader.TileMode.REPEAT);
+            } else {
+                // For horizontal orientation, create vertical gradient that spans 2x height for seamless tiling
+                mCachedGradient = new LinearGradient(
+                    0f, 0f, 0f, mHeight * 2f,
+                    RAINBOW_COLORS, null, Shader.TileMode.REPEAT);
+            }
+            mCachedGradientWidth = mWidth;
+            mCachedGradientHeight = mHeight;
+            mPaint.setShader(mCachedGradient);
+        }
+
+        // Use Matrix to transform the shader instead of recreating it
+        mGradientMatrix.reset();
         if (mVertical) {
-            // For vertical orientation, use horizontal gradient with animation
-            float offset = (mGradientRotation / 360f) * mWidth;
-            LinearGradient gradient = new LinearGradient(
-                -offset, 0f, mWidth - offset, 0f,
-                RAINBOW_COLORS, null, Shader.TileMode.REPEAT);
-            mPaint.setShader(gradient);
+            float offset = (mGradientRotation / 360f) * mWidth * 2f;
+            mGradientMatrix.setTranslate(-offset, 0f);
         } else {
-            // For horizontal orientation, use vertical gradient with animation
-            float offset = (mGradientRotation / 360f) * mHeight;
-            LinearGradient gradient = new LinearGradient(
-                0f, -offset, 0f, mHeight - offset,
-                RAINBOW_COLORS, null, Shader.TileMode.REPEAT);
-            mPaint.setShader(gradient);
+            float offset = (mGradientRotation / 360f) * mHeight * 2f;
+            mGradientMatrix.setTranslate(0f, -offset);
+        }
+        if (mCachedGradient != null) {
+            mCachedGradient.setLocalMatrix(mGradientMatrix);
         }
     }
 

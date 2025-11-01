@@ -328,13 +328,13 @@ public class WaveformRenderer extends Renderer {
     private void buildHorizontalWaveform() {
         if (mUnits <= 0) return;
         
-        // Ensure minimum baseline height (4dp converted to pixels)
-        float minBaselineHeight = 4f * mContext.getResources().getDisplayMetrics().density;
+        // Ensure minimum baseline height (2dp converted to pixels)
+        float minBaselineHeight = 2f * mContext.getResources().getDisplayMetrics().density;
         float baselineY = mHeight - minBaselineHeight;
         
         // Start the path
         float startX = mFFTPoints[0];
-        float startY = mFFTPoints[1];
+        float startY = Math.max(mFFTPoints[1], baselineY);
         
         mWaveformPath.moveTo(startX, startY);
         mFillPath.moveTo(startX, mHeight);
@@ -343,7 +343,7 @@ public class WaveformRenderer extends Renderer {
         // Create detailed peaks with individual line segments
         for (int i = 1; i < mUnits; i++) {
             float x = mFFTPoints[i * 4];
-            float y = mFFTPoints[i * 4 + 1];
+            float y = Math.max(mFFTPoints[i * 4 + 1], baselineY);
             
             // Draw individual line segments for sharp peaks
             mWaveformPath.lineTo(x, y);
@@ -358,8 +358,12 @@ public class WaveformRenderer extends Renderer {
     private void buildVerticalWaveform() {
         if (mUnits <= 0) return;
         
+        // Ensure minimum baseline width (2dp converted to pixels)
+        float minBaselineWidth = 2f * mContext.getResources().getDisplayMetrics().density;
+        float baselineX = minBaselineWidth;
+        
         // Start the path
-        float startX = mFFTPoints[0];
+        float startX = Math.max(mFFTPoints[0], baselineX);
         float startY = mFFTPoints[1];
         
         mWaveformPath.moveTo(startX, startY);
@@ -368,7 +372,7 @@ public class WaveformRenderer extends Renderer {
         
         // Create detailed peaks with individual line segments
         for (int i = 1; i < mUnits; i++) {
-            float x = mFFTPoints[i * 4];
+            float x = Math.max(mFFTPoints[i * 4], baselineX);
             float y = mFFTPoints[i * 4 + 1];
             
             // Draw individual line segments for sharp peaks

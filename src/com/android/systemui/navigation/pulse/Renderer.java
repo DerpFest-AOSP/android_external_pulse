@@ -47,11 +47,15 @@ public abstract class Renderer implements VisualizerStreamHandler.Listener {
         mRenderCounter = System.currentTimeMillis();
         WindowManager wm = (WindowManager) mContext.getSystemService(Context.WINDOW_SERVICE);
         if (wm != null) {
-            mPulseFPS = (long) wm.getDefaultDisplay().getRefreshRate();
+            float refreshRate = wm.getDefaultDisplay().getRefreshRate();
+            // Cap FPS at 60 to prevent stuttering on high refresh rate displays
+            // The rendering pipeline (especially with bitmap operations) can't sustain higher rates
+            mPulseFPS = (long) Math.min(refreshRate, 60f);
         } else {
             mPulseFPS = 60; // fallback to 60fps if WindowManager is unavailable
         }
-        mPulseFPSToMs = 1000 / mPulseFPS;
+        // Use floating point division for precision, then round to long
+        mPulseFPSToMs = Math.round(1000f / mPulseFPS);
     }
 
     protected final void postInvalidate() {
